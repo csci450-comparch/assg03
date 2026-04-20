@@ -46,7 +46,10 @@ uint16_t PC_START = 0x3000;
  *   simply reads and returns the 16 bits stored at the indicated address.
  */
 // put your implememtation of mem_read() here below it documentation
-
+uint16_t mem_read(uint16_t address)
+{
+    return mem[address];
+}
 /** @brief memory write, transfer to memory
  *
  * Given a 16 bit address and a 16 bit value, store the value in our
@@ -63,7 +66,10 @@ uint16_t PC_START = 0x3000;
  *   character, or some other type of data.
  */
 // put your implememtation of mem_write() here below it documentation
-
+void mem_write(uint16_t address, uint16_t value)
+{
+    mem[address] = value;
+}
 /** @brief sign extend bits
  *
  * Given a 16-bit value and a sign position, perform a twos-complement sign
@@ -88,7 +94,19 @@ uint16_t PC_START = 0x3000;
  *    value.
  */
 // put your implememtation of sign_extend() here below it documentation
+uint16_t sign_extend(uint16_t bits, int size)
+{
+  if ((bits >> (size - 1)) & 0x1)
+  {
+    bits |= (0xFFFF << size);
+  }
+  else
+  {
+    bits &= (0xFFFF >> (16 - size));
+  }
 
+  return bits;
+}
 /** @brief update condition register flags
  *
  * Given a destination register that was just modified by an LC-3 operation,
@@ -103,7 +121,21 @@ uint16_t PC_START = 0x3000;
  *   updated as a side effect of the operation just performed.
  */
 // put your implememtation of update_flags() here below it documentation
-
+void update_flags(enum registr r)
+{
+  if (reg[r] == 0)
+  {
+    reg[RCND] = FZ;
+  }
+  else if (reg[r] >> 15)
+  {
+    reg[RCND] = FN;
+  }
+  else
+  {
+    reg[RCND] = FP;
+  }
+}
 /** @brief add operation
  *
  * Add two values together and store result in destination register.
@@ -130,7 +162,19 @@ uint16_t PC_START = 0x3000;
  *   instruction.
  */
 // put your implememtation of add() here below it documentation
+void add(uint16_t i)
+{
+  if (FIMM(i))
+  {
+    reg[DR(i)] = reg[SR1(i)] + SEXTIMM(i);
+  }
+  else
+  {
+    reg[DR(i)] = reg[SR1(i)] + reg[SR2(i)];
+  }
 
+  update_flags(DR(i));
+}
 /** @brief logical AND operation
  *
  * Compute the logical AND of 2 16 bit values and store the result in
@@ -151,7 +195,19 @@ uint16_t PC_START = 0x3000;
  *   instruction.
  */
 // put your implememtation of andlc() here below it documentation
+void andlc(uint16_t i)
+{
+  if (FIMM(i))
+  {
+    reg[DR(i)] = reg[SR1(i)] & SEXTIMM(i);
+  }
+  else
+  {
+    reg[DR(i)] = reg[SR1(i)] & reg[SR2(i)];
+  }
 
+  update_flags(DR(i));
+}
 /** @brief logical NOT operation
  *
  * Perform a logical NOT on the indicated source register and save the
@@ -165,7 +221,11 @@ uint16_t PC_START = 0x3000;
  *   instruction.
  */
 // put your implememtation of notlc() here below it documentation
-
+void notlc(uint16_t i)
+{
+  reg[DR(i)] = ~reg[SR1(i)];
+  update_flags(DR(i));
+}
 /** @brief load RPC + offset
  *
  * Load a value from memory calculated as some offset from the current
@@ -183,7 +243,11 @@ uint16_t PC_START = 0x3000;
  *   second source register or the immediate value encoded in the
  */
 // put your implememtation of ld() here below it documentation
-
+void ld(uint16_t i)
+{
+  reg[DR(i)] = mem_read(reg[RPC] + PCOFF9(i));
+  update_flags(DR(i));
+}
 /** @brief load indirect
  *
  * Load a value from memory using indirect addressing.  The same
@@ -200,7 +264,11 @@ uint16_t PC_START = 0x3000;
  *   second source register or the immediate value encoded in the
  */
 // put your implememtation of ldi() here below it documentation
-
+void ldi(uint16_t i)
+{
+  reg[DR(i)] = mem_read(mem_read(reg[RPC] + PCOFF9(i)));
+  update_flags(DR(i));
+}
 /** @brief load base + relative offset
  * 
  * This instruction uses SR1 as a base address.  The value in this register is
@@ -216,7 +284,11 @@ uint16_t PC_START = 0x3000;
  *   second source register or the immediate value encoded in the
  */
 // put your implememtation of ldr() here below it documentation
-
+void ldr(uint16_t i)
+{
+  reg[DR(i)] = mem_read(reg[SR1(i)] + OFF6(i));
+  update_flags(DR(i));
+}
 /** @brief load effective address
  *
  * Despite this functions name, a memory access is not performed.
@@ -233,7 +305,10 @@ uint16_t PC_START = 0x3000;
  *   second source register or the immediate value encoded in the
  */
 // put your implememtation of lea() here below it documentation
-
+void lea(uint16_t i)
+{
+  reg[DR(i)] = reg[RPC] + PCOFF9(i);
+}
 /** @brief store to PC + offset
  *
  * Store a value into memory from a source register.  The location where the
@@ -248,7 +323,10 @@ uint16_t PC_START = 0x3000;
  *   second source register or the immediate value encoded in the
  */
 // put your implememtation of st() here below it documentation
-
+void st(uint16_t i)
+{
+  mem_write(reg[RPC] + PCOFF9(i), reg[DR(i)]);
+}
 /** @brief store indirect
  *
  * Similar to the basic store, but with an extra level of indirection.
@@ -264,7 +342,10 @@ uint16_t PC_START = 0x3000;
  *   second source register or the immediate value encoded in the
  */
 // put your implememtation of sti() here below it documentation
-
+void sti(uint16_t i)
+{
+  mem_write(mem_read(reg[RPC] + PCOFF9(i)), reg[DR(i)]);
+}
 /** @brief store offset relative to base address
  *
  * This instruction has a register with a base address, and the low 6
@@ -279,7 +360,10 @@ uint16_t PC_START = 0x3000;
  *   second source register or the immediate value encoded in the
  */
 // put your implememtation of str() here below it documentation
-
+void str(uint16_t i)
+{
+  mem_write(reg[SR1(i)] + OFF6(i), reg[DR(i)]);
+}
 /** @brief jump unconditionally
  *
  * Jump unconditionally to a 16 bit address.  The jump 
@@ -292,7 +376,10 @@ uint16_t PC_START = 0x3000;
  *   second source register or the immediate value encoded in the
  */
 // put your implememtation of jmp() here below its documentation
-
+void jmp(uint16_t i)
+{
+  reg[RPC] = reg[SR1(i)];
+}
 /** @brief conditional branch
  *
  * Perform a conditional branch.  First we extract the
@@ -310,7 +397,13 @@ uint16_t PC_START = 0x3000;
  *   second source register or the immediate value encoded in the
  */
 // put your implememtation of br() here below its documentation
-
+void br(uint16_t i)
+{
+  if (FCND(i) & reg[RCND])
+  {
+    reg[RPC] = reg[RPC] + PCOFF9(i);
+  }
+}
 /** @brief jump to/from subtroutine
  *
  * This microcode handles both jump into a subroutine and return
@@ -323,7 +416,19 @@ uint16_t PC_START = 0x3000;
  *   second source register or the immediate value encoded in the
  */
 // put your implememtation of jsr() here below its documentation
+void jsr(uint16_t i)
+{
+  reg[R7] = reg[RPC];
 
+  if (FL(i))
+  {
+    reg[RPC] = reg[RPC] + PCOFF11(i);
+  }
+  else
+  {
+    reg[RPC] = reg[SR1(i)];
+  }
+}
 /** @brief return from interrupt
  *
  * We do not implement interrupts (yet), this
@@ -488,7 +593,12 @@ void trap(uint16_t i)
  */
 // you need to declare the operator execution lookup table here.  This will be an
 // array of function pointers to your opcode microcode execution functions.
-
+op_ex_f op_ex[NUMOPS] = {
+  br, add, ld,  st,
+  jsr, andlc, ldr, str,
+  rti, notlc, ldi, sti,
+  jmp, res,   lea, trap
+};
 
 /** @brief start/run LC-3 simulator
  *
@@ -506,7 +616,17 @@ void trap(uint16_t i)
  *   in this routine.
  */
 // put your implememtation of start() here below its documentation
+void start(uint16_t offset)
+{
+  reg[RPC] = PC_START + offset;
 
+  while (running)
+  {
+    uint16_t i = mem_read(reg[RPC]);
+    reg[RPC] = reg[RPC] + 1;
+    op_ex[OPC(i)](i);
+  }
+}
 /** @brief load an LC-3 machine instruction image
  *
  * This functions loads a LC-3 machine language file (binary)
